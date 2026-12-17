@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Hidratos e Insulina</title>
+<meta name="claude:search" content="Prototipo de app para contar hidratos de carbono y calcular bolos de insulina. Incluye buscador de alimentos crudos y cocinados, calculadora por peso con raciones, calculadora de bolos con perfil configurable y tabla de platos comunes. Diseño móvil con navegación inferior. Funciona sin conexión.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--bg:#F4F6F9;--card:#fff;--ink:#101B2D;--mut:#55617A;--line:#D3DAE6;--ins:#1D4ED8;--insbg:#E3EBFF;--hc:#B54708;--hcbg:#FFF0DC;--ok:#15803D;--okbg:#DDF5E6;--bad:#C81E1E;--badbg:#FDE4E4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1320;--card:#17213A;--ink:#EEF2FB;--mut:#9DAAC4;--line:#2B3957;--ins:#8FB0FF;--insbg:#1B2D5E;--hc:#FFB46B;--hcbg:#3A2A14;--ok:#6EDB9A;--okbg:#14382A;--bad:#FF8A8A;--badbg:#431B1B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1320;--card:#17213A;--ink:#EEF2FB;--mut:#9DAAC4;--line:#2B3957;--ins:#8FB0FF;--insbg:#1B2D5E;--hc:#FFB46B;--hcbg:#3A2A14;--ok:#6EDB9A;--okbg:#14382A;--bad:#FF8A8A;--badbg:#431B1B;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;padding-bottom:90px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:2px solid var(--line)}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 8px}
+main{max-width:640px;margin:0 auto;padding:14px 16px}
+button,input,select{font:inherit;color:inherit}
+input,select{width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--ins);outline-offset:2px}
+label{display:block;font-weight:700;margin:12px 0 4px}
+.btn{min-height:48px;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);font-weight:700;cursor:pointer}
+.btn.hc{background:var(--hc);border-color:var(--hc);color:var(--bg)}.btn.ins{background:var(--ins);border-color:var(--ins);color:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+.chip{flex:none;min-height:40px;padding:4px 12px;border-radius:20px;border:2px solid var(--line);background:var(--card);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+.row{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.big{font-size:24px;font-weight:700;color:var(--hc);white-space:nowrap}
+.mut{color:var(--mut);font-size:15px}
+.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:var(--line)}
+.acts{display:flex;gap:8px;margin-top:10px}.acts .btn{flex:1}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res{border-radius:14px;padding:14px;margin-top:14px;border:2px solid}
+.res.hcr{background:var(--hcbg);border-color:var(--hc)}.res.insr{background:var(--insbg);border-color:var(--ins)}
+.res.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}.res.warn{background:var(--hcbg);border-color:var(--hc)}
+.num{font-size:44px;font-weight:700;line-height:1.1}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+nav button{min-height:62px;border:0;background:none;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer;position:relative}
+nav button[aria-current=true]{color:var(--ink);box-shadow:inset 0 4px 0 var(--ins)}
+.badge{position:absolute;top:6px;right:18%;background:var(--hc);color:var(--bg);border-radius:10px;min-width:20px;font-size:12px;padding:0 5px}
+.disc{font-size:14px;color:var(--mut);margin-top:16px;border-top:2px solid var(--line);padding-top:10px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+[hidden]{display:none!important}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30}
+.pl{display:flex;gap:8px;align-items:center;margin-bottom:8px}.pl input{width:96px}.pl span{flex:1}
+</style>
+</head>
+<body>
+<header><h1>Hidratos e Insulina</h1><button class="btn" id="bperfil" aria-label="Perfil médico">Perfil médico</button></header>
+<main>
+<section id="t-buscar">
+ <input id="q" type="search" placeholder="Buscar alimento: arroz, lentejas, manzana…" aria-label="Buscar alimento" autocomplete="off">
+ <div class="chips" id="cats"></div><div class="chips" id="ests"></div>
+ <ul id="lista"></ul>
+</section>
+<section id="t-calc" hidden>
+ <h2>Hidratos por peso</h2>
+ <label for="csel">Alimento</label><select id="csel"></select>
+ <label for="cpeso">Peso que vas a comer (g)</label><input id="cpeso" type="number" inputmode="decimal" min="0" value="100">
+ <div class="res hcr"><div class="num" id="chc">0 g</div><div id="cra" class="mut"></div></div>
+ <div class="acts"><button class="btn" id="cadd">Añadir al plato</button><button class="btn hc" id="csend">Enviar al bolo</button></div>
+ <h2 style="margin-top:24px">Plato combinado</h2><div id="plato"></div>
+ <div class="res hcr" id="ptot" hidden><div class="num" id="phc">0 g</div><div id="pra" class="mut"></div></div>
+ <div class="acts" id="pacts" hidden><button class="btn" id="pclr">Vaciar</button><button class="btn hc" id="psend">Enviar plato al bolo</button></div>
+</section>
+<section id="t-bolo" hidden>
+ <h2>Bolo de insulina</h2>
+ <div class="g">
+  <div><label for="gluc">Glucemia (mg/dL)</label><input id="gluc" type="number" inputmode="numeric" min="0"></div>
+  <div><label for="hc">Hidratos (g)</label><input id="hc" type="number" inputmode="decimal" min="0"></div>
+  <div><label for="tramo">Comida</label><select id="tramo"></select></div>
+  <div><label for="iob">Insulina activa (U)</label><input id="iob" type="number" inputmode="decimal" min="0" placeholder="Automática"></div>
+ </div>
+ <div id="bres"></div>
+ <div class="acts"><button class="btn ins" id="breg" hidden>Registrar este bolo</button></div>
+ <div id="blog" class="mut" style="margin-top:8px"></div>
+ <p class="disc">Aviso: los cálculos son orientativos. Configura tu perfil con tu endocrinólogo o educador en diabetes y revisa siempre la dosis antes de inyectarte.</p>
+</section>
+<section id="t-platos" hidden>
+ <h2>Platos comunes</h2>
+ <input id="pq" type="search" placeholder="Filtrar: paella, pizza, pan…" aria-label="Filtrar platos">
+ <ul id="plist" style="margin-top:10px"></ul>
+ <p class="mut">Pulsa un plato para enviar su valor medio de hidratos al bolo.</p>
+</section>
+</main>
+<nav>
+ <button data-t="buscar" aria-current="true">Buscador</button>
+ <button data-t="calc">Calculadora HC<span class="badge" id="bdg" hidden>0</span></button>
+ <button data-t="bolo">Bolo Insulina</button>
+ <button data-t="platos">Platos Comunes</button>
+</nav>
+
+<div class="ov" id="perfil" hidden><div class="sheet" role="dialog" aria-label="Perfil médico">
+ <h2>Perfil médico</h2><p class="mut">Los valores iniciales son de ejemplo. Cámbialos por los que te haya indicado tu equipo médico.</p>
+ <div id="icrs" class="g"></div>
+ <div class="g">
+  <div><label for="fsi">Sensibilidad FSI (mg/dL por U)</label><input id="fsi" type="number" inputmode="decimal"></div>
+  <div><label for="obj">Glucemia objetivo (mg/dL)</label><input id="obj" type="number" inputmode="numeric"></div>
+  <div><label for="dia">Duración insulina (h)</label><input id="dia" type="number" inputmode="decimal"></div>
+  <div><label for="rac">1 ración equivale a</label><select id="rac"><option value="10">10 g HC (España)</option><option value="15">15 g HC (Latinoamérica, EE. UU.)</option></select></div>
+ </div>
+ <label for="red">Redondeo de la dosis</label><select id="red"><option value="1">1 unidad</option><option value="0.5">0,5 unidades</option></select>
+ <div class="acts" style="margin-top:16px"><button class="btn ins" id="pcerrar">Guardar y cerrar</button></div>
+</div></div>
+<div class="ov" id="aviso" hidden><div class="sheet"><h2>Antes de empezar</h2>
+ <p>Esta app ofrece cálculos orientativos de hidratos e insulina. Debe configurarla y supervisarla un endocrinólogo o educador en diabetes. No sustituye el consejo médico.</p>
+ <div class="acts"><button class="btn ins" id="aok">Entendido</button></div></div></div>
+<div id="toast" hidden></div>
+
+<script type="application/json" id="db">
+[
+{"id":1,"nombre":"Arroz blanco","estado":"crudo","categoria":"Cereales y derivados","hc_por_100g":78,"fibra_por_100g":1.3,"indice_glucemico":"alto","notas":"Triplica su peso al cocerse."},
+{"id":2,"nombre":"Arroz blanco","estado":"cocinado","categoria":"Cereales y derivados","hc_por_100g":28,"fibra_por_100g":0.4,"indice_glucemico":"alto","notas":"Hervido, sin aceite ni sofrito."},
+{"id":3,"nombre":"Pasta (macarrones)","estado":"crudo","categoria":"Cereales y derivados","hc_por_100g":72,"fibra_por_100g":3,"indice_glucemico":"medio","notas":"Duplica su peso al cocerse."},
+{"id":4,"nombre":"Pasta (macarrones)","estado":"cocinado","categoria":"Cereales y derivados","hc_por_100g":30,"fibra_por_100g":1.8,"indice_glucemico":"medio","notas":"Al dente tiene menor impacto glucémico."},
+{"id":5,"nombre":"Pan de barra","estado":"cocinado","categoria":"Cereales y derivados","hc_por_100g":52,"fibra_por_100g":2.7,"indice_glucemico":"alto","notas":"Horneado. 1 rodaja de un dedo pesa unos 20 g."},
+{"id":6,"nombre":"Pan integral","estado":"cocinado","categoria":"Cereales y derivados","hc_por_100g":43,"fibra_por_100g":7,"indice_glucemico":"medio","notas":"Horneado."},
+{"id":7,"nombre":"Copos de avena","estado":"crudo","categoria":"Cereales y derivados","hc_por_100g":60,"fibra_por_100g":10,"indice_glucemico":"bajo","notas":"Con leche o agua cambia el peso total, no los hidratos."},
+{"id":8,"nombre":"Quinoa","estado":"cocinado","categoria":"Cereales y derivados","hc_por_100g":20,"fibra_por_100g":2.8,"indice_glucemico":"medio","notas":"Hervida."},
+{"id":9,"nombre":"Lentejas","estado":"crudo","categoria":"Legumbres","hc_por_100g":52,"fibra_por_100g":11,"indice_glucemico":"bajo","notas":"Casi triplican su peso al cocerse."},
+{"id":10,"nombre":"Lentejas","estado":"cocinado","categoria":"Legumbres","hc_por_100g":17,"fibra_por_100g":4,"indice_glucemico":"bajo","notas":"Hervidas, sin chorizo ni patata."},
+{"id":11,"nombre":"Garbanzos","estado":"crudo","categoria":"Legumbres","hc_por_100g":47,"fibra_por_100g":14,"indice_glucemico":"bajo","notas":"Duplican o triplican su peso al remojar y cocer."},
+{"id":12,"nombre":"Garbanzos","estado":"cocinado","categoria":"Legumbres","hc_por_100g":20,"fibra_por_100g":5,"indice_glucemico":"bajo","notas":"Hervidos o de bote escurridos."},
+{"id":13,"nombre":"Judías blancas","estado":"cocinado","categoria":"Legumbres","hc_por_100g":14,"fibra_por_100g":5,"indice_glucemico":"bajo","notas":"Hervidas."},
+{"id":14,"nombre":"Patata","estado":"crudo","categoria":"Tubérculos","hc_por_100g":17,"fibra_por_100g":2,"indice_glucemico":"alto","notas":"Peso sin piel."},
+{"id":15,"nombre":"Patata","estado":"cocinado","categoria":"Tubérculos","hc_por_100g":18,"fibra_por_100g":1.8,"indice_glucemico":"alto","notas":"Hervida. Asada o en puré sube el índice glucémico."},
+{"id":16,"nombre":"Patatas fritas","estado":"cocinado","categoria":"Tubérculos","hc_por_100g":38,"fibra_por_100g":3,"indice_glucemico":"alto","notas":"Fritas en casa. Pierden agua y concentran hidratos."},
+{"id":17,"nombre":"Boniato","estado":"cocinado","categoria":"Tubérculos","hc_por_100g":20,"fibra_por_100g":3,"indice_glucemico":"medio","notas":"Asado o hervido."},
+{"id":18,"nombre":"Manzana","estado":"crudo","categoria":"Frutas","hc_por_100g":12,"fibra_por_100g":2.4,"indice_glucemico":"bajo","notas":"Una pieza mediana pesa unos 150 g con piel."},
+{"id":19,"nombre":"Plátano","estado":"crudo","categoria":"Frutas","hc_por_100g":21,"fibra_por_100g":2.6,"indice_glucemico":"medio","notas":"Peso sin piel. Maduro sube más la glucosa."},
+{"id":20,"nombre":"Naranja","estado":"crudo","categoria":"Frutas","hc_por_100g":9,"fibra_por_100g":2.2,"indice_glucemico":"bajo","notas":"Peso sin piel."},
+{"id":21,"nombre":"Uvas","estado":"crudo","categoria":"Frutas","hc_por_100g":16,"fibra_por_100g":0.9,"indice_glucemico":"medio","notas":"Peso sin raspa."},
+{"id":22,"nombre":"Sandía","estado":"crudo","categoria":"Frutas","hc_por_100g":7,"fibra_por_100g":0.4,"indice_glucemico":"alto","notas":"Mucha agua. Pesa más que el resto de frutas."},
+{"id":23,"nombre":"Fresas","estado":"crudo","categoria":"Frutas","hc_por_100g":6,"fibra_por_100g":2,"indice_glucemico":"bajo","notas":"Peso sin rabillo."},
+{"id":24,"nombre":"Leche entera","estado":"crudo","categoria":"Lácteos","hc_por_100g":4.7,"fibra_por_100g":0,"indice_glucemico":"bajo","notas":"Un vaso de 200 ml aporta unos 9 g."},
+{"id":25,"nombre":"Yogur natural","estado":"crudo","categoria":"Lácteos","hc_por_100g":4,"fibra_por_100g":0,"indice_glucemico":"bajo","notas":"Sin azucarar. Los sabores suben a 12-15 g."},
+{"id":26,"nombre":"Zanahoria","estado":"crudo","categoria":"Verduras","hc_por_100g":7,"fibra_por_100g":2.8,"indice_glucemico":"bajo","notas":"Cocida sube algo su índice glucémico."},
+{"id":27,"nombre":"Zanahoria","estado":"cocinado","categoria":"Verduras","hc_por_100g":6,"fibra_por_100g":3,"indice_glucemico":"medio","notas":"Hervida."},
+{"id":28,"nombre":"Tomate","estado":"crudo","categoria":"Verduras","hc_por_100g":3.5,"fibra_por_100g":1.2,"indice_glucemico":"bajo","notas":"Aporte bajo, no suele contarse en raciones pequeñas."},
+{"id":29,"nombre":"Brócoli","estado":"cocinado","categoria":"Verduras","hc_por_100g":2,"fibra_por_100g":3,"indice_glucemico":"bajo","notas":"Hervido. Hidratos netos casi nulos."},
+{"id":30,"nombre":"Galletas María","estado":"cocinado","categoria":"Dulces y snacks","hc_por_100g":75,"fibra_por_100g":2.5,"indice_glucemico":"alto","notas":"Una galleta pesa unos 6 g."},
+{"id":31,"nombre":"Cereales de desayuno azucarados","estado":"cocinado","categoria":"Dulces y snacks","hc_por_100g":80,"fibra_por_100g":3,"indice_glucemico":"alto","notas":"Consulta la etiqueta de tu marca."},
+{"id":32,"nombre":"Chocolate con leche","estado":"cocinado","categoria":"Dulces y snacks","hc_por_100g":57,"fibra_por_100g":2,"indice_glucemico":"medio","notas":"La grasa retrasa la subida de glucosa."},
+{"id":33,"nombre":"Patatas de bolsa","estado":"cocinado","categoria":"Dulces y snacks","hc_por_100g":50,"fibra_por_100g":4,"indice_glucemico":"medio","notas":"Bolsa individual de 40 g: unos 20 g de HC."},
+{"id":34,"nombre":"Zumo de naranja","estado":"crudo","categoria":"Bebidas","hc_por_100g":9,"fibra_por_100g":0.2,"indice_glucemico":"medio","notas":"Un vaso de 200 ml aporta unos 18 g."},
+{"id":35,"nombre":"Refresco de cola","estado":"crudo","categoria":"Bebidas","hc_por_100g":10.6,"fibra_por_100g":0,"indice_glucemico":"alto","notas":"Una lata de 330 ml aporta unos 35 g. Útil en hipoglucemia."},
+{"id":36,"nombre":"Cerveza","estado":"crudo","categoria":"Bebidas","hc_por_100g":3.5,"fibra_por_100g":0,"indice_glucemico":"medio","notas":"El alcohol puede provocar hipoglucemias tardías."}
+]
+</script>
+<script>
+const $=s=>document.querySelector(s),DB=JSON.parse($('#db').textContent);
+const PL=[["Paella / arroz a banda","1 plato llano raso (~210 g)",55,60],["Lentejas estofadas","1 plato hondo (~300 g)",45,50],["Macarrones con tomate","1 plato llano (~200 g cocidos)",45,50],["Tortilla de patatas","1 pincho mediano (~150 g)",20,25],["Cocido con garbanzos","1 plato hondo",40,45],["Gazpacho andaluz","1 vaso grande o bol (250 ml)",10,15],["Croquetas caseras","4 unidades medianas (~120 g)",25,30],["Pizza mediana","2 porciones estándar (~180 g)",50,55],["Pan de barra","3 rodajas de un dedo (~60 g)",30,30]];
+const TR=["Desayuno","Comida","Merienda","Cena"];
+let P={icr:{Desayuno:10,Comida:10,Merienda:10,Cena:10},fsi:50,obj:110,dia:4,rac:10,red:0.5,log:[]},ack=false,cat="Todas",est="Todos",plato=[];
+try{const s=JSON.parse(localStorage.getItem("hc_perfil"));if(s)P={...P,...s,icr:{...P.icr,...(s.icr||{})}};ack=localStorage.getItem("hc_ack")==="1"}catch(e){}
+const save=()=>{try{localStorage.setItem("hc_perfil",JSON.stringify(P))}catch(e){}};
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const f1=n=>(Math.round(n*10)/10).toString().replace(".",",");
+const byId=id=>DB.find(f=>f.id==id);
+const col={bajo:"var(--ok)",medio:"var(--hc)",alto:"var(--bad)"};
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,1800)}
+function go(t){document.querySelectorAll("main>section").forEach(s=>s.hidden=s.id!="t-"+t);document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.t==t));scrollTo(0,0)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.t));
+/* Buscador */
+function chips(id,arr,cur,fn){$(id).innerHTML=arr.map(a=>`<button class="chip" aria-pressed="${a==cur}" data-v="${a}">${a}</button>`).join("");$(id).onclick=e=>{const v=e.target.dataset.v;if(v){fn(v);lista()}}}
+function lista(){
+ chips("#cats",["Todas",...new Set(DB.map(f=>f.categoria))],cat,v=>cat=v);
+ chips("#ests",["Todos","crudo","cocinado"],est,v=>est=v);
+ const q=norm($("#q").value),r=DB.filter(f=>(cat=="Todas"||f.categoria==cat)&&(est=="Todos"||f.estado==est)&&norm(f.nombre).includes(q));
+ $("#lista").innerHTML=r.map(f=>`<li class="row"><div class="top"><div><b>${f.nombre}</b> <span class="tag">${f.estado}</span><div class="mut"><span class="dot" style="background:${col[f.indice_glucemico]}"></span>Índice glucémico ${f.indice_glucemico} · fibra ${f1(f.fibra_por_100g)} g</div></div><div class="big">${f1(f.hc_por_100g)} g<div class="mut" style="font-weight:400">por 100 g</div></div></div><div class="mut">${f.notas}</div><div class="acts"><button class="btn" data-a="calc" data-id="${f.id}">Calcular</button><button class="btn hc" data-a="add" data-id="${f.id}">Añadir al plato</button></div></li>`).join("")||'<li class="mut">Sin resultados. Prueba con otro nombre o quita los filtros.</li>';
+}
+$("#q").oninput=lista;
+$("#lista").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=+b.dataset.id;
+ if(b.dataset.a=="calc"){$("#csel").value=id;$("#cpeso").value=100;calc();go("calc")}
+ else{plato.push({id,g:100});rPlato();toast("Añadido al plato: 100 g (edita el peso en la calculadora)")}};
+/* Calculadora */
+$("#csel").innerHTML=[...DB].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(f=>`<option value="${f.id}">${f.nombre} (${f.estado})</option>`).join("");
+function calc(){const f=byId($("#csel").value),hc=(+$("#cpeso").value||0)*f.hc_por_100g/100;$("#chc").textContent=f1(hc)+" g de hidratos";$("#cra").textContent=f1(hc/P.rac)+" raciones (1 ración = "+P.rac+" g)";return hc}
+$("#csel").onchange=$("#cpeso").oninput=calc;
+$("#cadd").onclick=()=>{plato.push({id:+$("#csel").value,g:+$("#cpeso").value||0});rPlato();toast("Añadido al plato")};
+$("#csend").onclick=()=>send(calc());
+function pTot(){const t=plato.reduce((s,p)=>s+p.g*byId(p.id).hc_por_100g/100,0);$("#phc").textContent=f1(t)+" g de hidratos en total";$("#pra").textContent=f1(t/P.rac)+" raciones";return t}
+function rPlato(){const n=plato.length;$("#bdg").hidden=!n;$("#bdg").textContent=n;["#ptot","#pacts"].forEach(s=>$(s).hidden=!n);
+ $("#plato").innerHTML=n?plato.map((p,i)=>{const f=byId(p.id);return`<div class="pl"><span>${f.nombre} <span class="tag">${f.estado}</span></span><input type="number" inputmode="decimal" min="0" value="${p.g}" data-i="${i}" aria-label="Gramos de ${f.nombre}"> g<button class="btn" data-x="${i}" aria-label="Quitar ${f.nombre}">Quitar</button></div>`}).join(""):'<p class="mut">Aún no hay alimentos. Añade desde el buscador o con el botón de arriba.</p>';pTot()}
+$("#plato").oninput=e=>{if(e.target.dataset.i!=null){plato[e.target.dataset.i].g=+e.target.value||0;pTot()}};
+$("#plato").onclick=e=>{if(e.target.dataset.x!=null){plato.splice(e.target.dataset.x,1);rPlato()}};
+$("#pclr").onclick=()=>{plato=[];rPlato()};$("#psend").onclick=()=>send(pTot());
+/* Bolo */
+function send(hc){$("#hc").value=Math.round(hc*10)/10;bolo();go("bolo")}
+function iobAuto(){const now=Date.now(),d=P.dia*36e5;P.log=P.log.filter(l=>now-l.t<d);return P.log.reduce((s,l)=>s+l.u*(1-(now-l.t)/d),0)}
+function bolo(){
+ const out=$("#bres"),reg=$("#breg");reg.hidden=true;
+ const gl=$("#gluc").value,g=+gl,hc=+$("#hc").value||0,ia=iobAuto(),iob=$("#iob").value!==""?+$("#iob").value:ia,icr=P.icr[$("#tramo").value];
+ $("#iob").placeholder="Automática: "+f1(ia);
+ $("#blog").textContent=P.log.length?"Bolos registrados en las últimas "+P.dia+" h: "+P.log.map(l=>f1(l.u)+" U a las "+new Date(l.t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})).join(", "):"";
+ if(gl!==""&&g<70){out.innerHTML=`<div class="res bad"><div class="num">Hipoglucemia</div><p><b>Cálculo bloqueado.</b> Toma 15 g de hidratos de absorción rápida (3 sobres de azúcar, 150 ml de zumo o refresco azucarado), espera 15 minutos y mide de nuevo. Si no mejoras o te encuentras mal, pide ayuda.</p></div>`;return}
+ if(gl===""&&!hc){out.innerHTML='<p class="mut">Introduce la glucemia y los hidratos para calcular la dosis.</p>';return}
+ const meal=hc/icr,corr=gl===""?0:(g-P.obj)/P.fsi,raw=meal+corr-iob,tot=Math.max(0,Math.round(Math.max(0,raw)/P.red)*P.red);
+ let w="";
+ if(corr<0)w+=`<div class="res warn">La glucemia está por debajo del objetivo (${P.obj} mg/dL). El corrector es negativo y se resta del bolo de comida.</div>`;
+ if(raw<0)w+=`<div class="res warn">La insulina activa cubre más que el bolo calculado. Dosis ajustada a 0 U.</div>`;
+ if(tot>15)w+=`<div class="res bad">Dosis alta. Comprueba los datos antes de inyectar.</div>`;
+ out.innerHTML=`<div class="res insr"><div class="num">${f1(tot).replace(".",",")} U</div><div class="mut">Dosis sugerida (redondeo a ${P.red==1?"1":"0,5"} U)</div><p style="margin:10px 0 0">Comida: ${f1(meal)} U (${f1(hc)} g ÷ ${icr})<br>Corrector: ${f1(corr)} U<br>Insulina activa: −${f1(iob)} U</p></div>`+w;
+ reg.hidden=tot<=0;reg.onclick=()=>{P.log.push({t:Date.now(),u:tot});save();bolo();toast("Bolo registrado")};
+}
+["#gluc","#hc","#iob"].forEach(s=>$(s).oninput=bolo);$("#tramo").onchange=bolo;
+$("#tramo").innerHTML=TR.map(t=>`<option>${t}</option>`).join("");
+{const h=new Date().getHours();$("#tramo").value=h<11?"Desayuno":h<16?"Comida":h<19?"Merienda":"Cena"}
+/* Platos */
+function plist(){const q=norm($("#pq").value);$("#plist").innerHTML=PL.map((p,i)=>[p,i]).filter(([p])=>norm(p[0]).includes(q)).map(([p,i])=>{const m=(p[2]+p[3])/2;return`<li><button class="row" style="width:100%;text-align:left;cursor:pointer;color:inherit" data-i="${i}"><div class="top"><div><b>${p[0]}</b><div class="mut">${p[1]}</div></div><div class="big">${p[2]==p[3]?p[2]:p[2]+"-"+p[3]} g<div class="mut" style="font-weight:400">${f1(m/P.rac)} raciones</div></div></div></button></li>`}).join("")||'<li class="mut">Ningún plato coincide.</li>'}
+$("#pq").oninput=plist;$("#plist").onclick=e=>{const b=e.target.closest("button");if(b){const p=PL[b.dataset.i];send((p[2]+p[3])/2)}};
+/* Perfil */
+$("#icrs").innerHTML=TR.map(t=>`<div><label for="i_${t}">Ratio ${t.toLowerCase()} (g HC por U)</label><input id="i_${t}" type="number" inputmode="decimal" min="1"></div>`).join("");
+function perfilUI(){TR.forEach(t=>$("#i_"+t).value=P.icr[t]);$("#fsi").value=P.fsi;$("#obj").value=P.obj;$("#dia").value=P.dia;$("#rac").value=P.rac;$("#red").value=P.red}
+$("#bperfil").onclick=()=>{perfilUI();$("#perfil").hidden=false};
+$("#pcerrar").onclick=()=>{TR.forEach(t=>P.icr[t]=+$("#i_"+t).value||P.icr[t]);P.fsi=+$("#fsi").value||P.fsi;P.obj=+$("#obj").value||P.obj;P.dia=+$("#dia").value||P.dia;P.rac=+$("#rac").value;P.red=+$("#red").value;save();$("#perfil").hidden=true;calc();pTot();lista();plist();bolo()};
+$("#aok").onclick=()=>{$("#aviso").hidden=true;try{localStorage.setItem("hc_ack","1")}catch(e){}};
+$("#aviso").hidden=ack;
+lista();calc();rPlato();plist();bolo();
+</script>
+</body>
+</html>
